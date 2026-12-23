@@ -48,4 +48,10 @@ If the user asks you to test the app:
 
 The app is launched from `campuschronicles_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
 
-IMPORTANT: After building the first version of the app, update this AGENTS.md file with information about the app we're building. KEEP the info about the MCP server and the checklist. Remove this paragraph.
+## CampusChronicles app
+
+CampusChronicles is a Serverpod + Flutter app for stories and history about places
+on Delhi University North Campus. The server provides Place records and Flutter
+shows them as pins on an OpenStreetMap map. Step 1 uses clearly labelled sample
+placeholder stories, which must not be treated as real history. The app must not
+store or request a user's own location.

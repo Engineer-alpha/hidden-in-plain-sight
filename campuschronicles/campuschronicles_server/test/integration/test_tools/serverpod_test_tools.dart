@@ -13,8 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'dart:io' as _idi;
-import 'package:campuschronicles_server/src/generated/greetings/greeting.dart'
-    as _iu6nwm18;
+import 'package:campuschronicles_server/src/generated/places/place.dart'
+    as _ijwhqe0m;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
@@ -158,7 +158,7 @@ class TestEndpoints {
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
-  late final _GreetingEndpoint greeting;
+  late final _PlaceEndpoint place;
 }
 
 class _InternalTestEndpoints extends TestEndpoints
@@ -176,7 +176,7 @@ class _InternalTestEndpoints extends TestEndpoints
       endpoints,
       serializationManager,
     );
-    greeting = _GreetingEndpoint(
+    place = _PlaceEndpoint(
       endpoints,
       serializationManager,
     );
@@ -633,8 +633,8 @@ class _JwtRefreshEndpoint {
   }
 }
 
-class _GreetingEndpoint {
-  _GreetingEndpoint(
+class _PlaceEndpoint {
+  _PlaceEndpoint(
     this._endpointDispatch,
     this._serializationManager,
   );
@@ -643,22 +643,21 @@ class _GreetingEndpoint {
 
   final _is.SerializationManager _serializationManager;
 
-  _ida.Future<_iu6nwm18.Greeting> hello(
+  _ida.Future<List<_ijwhqe0m.Place>> getPlaces(
     _ist.TestSessionBuilder sessionBuilder,
-    String name,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
-            endpoint: 'greeting',
-            method: 'hello',
+            endpoint: 'place',
+            method: 'getPlaces',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
-          endpointPath: 'greeting',
-          methodName: 'hello',
-          parameters: _ist.testObjectToJson({'name': name}),
+          endpointPath: 'place',
+          methodName: 'getPlaces',
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue =
@@ -666,7 +665,7 @@ class _GreetingEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _ida.Future<_iu6nwm18.Greeting>);
+                as _ida.Future<List<_ijwhqe0m.Place>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

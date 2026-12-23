@@ -1,0 +1,12 @@
+class: Place
+table: place
+fields:
+  title: String
+  story: String
+  source: String
+  latitude: double
+  longitude: double
+  radiusMeters: int
+  photoPath: String?
+  audioPath: String?
+  createdAt: DateTime

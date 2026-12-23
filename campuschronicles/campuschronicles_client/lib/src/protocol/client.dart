@@ -11,8 +11,8 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
-import 'package:campuschronicles_client/src/protocol/greetings/greeting.dart'
-    as _i57ui4pf;
+import 'package:campuschronicles_client/src/protocol/places/place.dart'
+    as _ima91er7;
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
@@ -352,21 +352,18 @@ class EndpointJwtRefresh extends _iacc.EndpointRefreshJwtTokens {
       );
 }
 
-/// This is an example endpoint that returns a greeting message through
-/// its [hello] method.
 /// {@category Endpoint}
-class EndpointGreeting extends _isc.EndpointRef {
-  EndpointGreeting(_isc.EndpointCaller caller) : super(caller);
+class EndpointPlace extends _isc.EndpointRef {
+  EndpointPlace(_isc.EndpointCaller caller) : super(caller);
 
   @override
-  String get name => 'greeting';
+  String get name => 'place';
 
-  /// Returns a personalized greeting message: "Hello {name}".
-  _ida.Future<_i57ui4pf.Greeting> hello(String name) =>
-      caller.callServerEndpoint<_i57ui4pf.Greeting>(
-        'greeting',
-        'hello',
-        {'name': name},
+  _ida.Future<List<_ima91er7.Place>> getPlaces() =>
+      caller.callServerEndpoint<List<_ima91er7.Place>>(
+        'place',
+        'getPlaces',
+        {},
       );
 }
 
@@ -412,7 +409,7 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointJwtRefresh jwtRefresh = EndpointJwtRefresh(this);
 
-  late final EndpointGreeting greeting = EndpointGreeting(this);
+  late final EndpointPlace place = EndpointPlace(this);
 
   late final Modules modules = Modules(this);
 
@@ -420,7 +417,7 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
-    'greeting': greeting,
+    'place': place,
   };
 
   @override
