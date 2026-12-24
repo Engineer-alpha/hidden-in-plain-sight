@@ -19,6 +19,7 @@ class PlacesMapScreen extends StatefulWidget {
 class _PlacesMapScreenState extends State<PlacesMapScreen> {
   final Set<String> _placesInsideRadius = {};
   final Set<String> _placesTriggered = {};
+  final MapController _mapController = MapController();
 
   late final Future<List<Place>> _placesFuture;
   List<Place> _places = [];
@@ -89,13 +90,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       );
       _updateUserPosition(position);
       _locationSubscription?.cancel();
-      _locationSubscription =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              distanceFilter: 5,
-            ),
-          ).listen(_updateUserPosition);
+      _locationSubscription = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      ).listen(_updateUserPosition);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -170,8 +170,10 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
               if (youAreHere)
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.blue,
                     borderRadius: BorderRadius.circular(20),
@@ -250,8 +252,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _locationSubscription?.cancel();
 
     final start = _userPosition ?? const LatLng(28.69, 77.209);
-    final longitudeOffset =
-        0.00035 / math.cos(place.latitude * math.pi / 180);
+    final longitudeOffset = 0.00035 / math.cos(place.latitude * math.pi / 180);
     final target = LatLng(
       place.latitude + 0.00035,
       place.longitude + longitudeOffset,
@@ -259,8 +260,9 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     var step = 0;
     const steps = 60;
 
-    _simulationTimer =
-        Timer.periodic(const Duration(milliseconds: 50), (timer) {
+    _simulationTimer = Timer.periodic(const Duration(milliseconds: 50), (
+      timer,
+    ) {
       step++;
       final progress = step / steps;
       final eased = progress * progress * (3 - 2 * progress);
@@ -284,13 +286,34 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     });
   }
 
+  void _zoomBy(double change) {
+    final camera = _mapController.camera;
+    final nextZoom = (camera.zoom + change).clamp(3.0, 18.0);
+    _mapController.move(camera.center, nextZoom);
+  }
+
+  void _recenterOnMyLocation() {
+    final position = _userPosition;
+    if (position == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your location is not available yet.'),
+        ),
+      );
+      return;
+    }
+    _mapController.move(position, _mapController.camera.zoom);
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Place>>(
       future: _placesFuture,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(child: Text('Could not load places: ${snapshot.error}'));
+          return Center(
+            child: Text('Could not load places: ${snapshot.error}'),
+          );
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -300,15 +323,26 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         return Stack(
           children: [
             FlutterMap(
+              mapController: _mapController,
               options: const MapOptions(
                 initialCenter: LatLng(28.69, 77.209),
                 initialZoom: 14,
+                minZoom: 3,
+                maxZoom: 18,
+                interactionOptions: InteractionOptions(
+                  flags: InteractiveFlag.all,
+                  scrollZoomOptions: ScrollZoomOptions.smooth(),
+                ),
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.campuschonicles',
+                  panBuffer: 2,
+                  keepBuffer: 2,
+                  tileProvider: NetworkTileProvider(
+                    abortObsoleteRequests: true,
+                  ),
                 ),
                 MarkerLayer(
                   markers: [
@@ -380,6 +414,35 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                 onPressed: _openAddStoryForm,
                 icon: const Icon(Icons.add),
                 label: const Text('Add a story'),
+              ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 24,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FloatingActionButton.small(
+                    heroTag: 'location',
+                    tooltip: 'My location',
+                    onPressed: _recenterOnMyLocation,
+                    child: const Icon(Icons.my_location),
+                  ),
+                  const SizedBox(height: 8),
+                  FloatingActionButton.small(
+                    heroTag: 'zoom-in',
+                    tooltip: 'Zoom in',
+                    onPressed: () => _zoomBy(1),
+                    child: const Icon(Icons.add),
+                  ),
+                  const SizedBox(height: 8),
+                  FloatingActionButton.small(
+                    heroTag: 'zoom-out',
+                    tooltip: 'Zoom out',
+                    onPressed: () => _zoomBy(-1),
+                    child: const Icon(Icons.remove),
+                  ),
+                ],
               ),
             ),
           ],
@@ -516,8 +579,7 @@ class _AddStorySheetState extends State<AddStorySheet> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.campuschonicles',
                 ),
                 if (_pickedLocation != null)
