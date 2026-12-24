@@ -24,6 +24,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.radiusMeters,
     this.photoPath,
     this.audioPath,
+    this.isCommunity,
     required this.createdAt,
   });
 
@@ -37,6 +38,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     required DateTime createdAt,
   }) = _PlaceImpl;
 
@@ -51,6 +53,9 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       radiusMeters: jsonSerialization['radiusMeters'] as int,
       photoPath: jsonSerialization['photoPath'] as String?,
       audioPath: jsonSerialization['audioPath'] as String?,
+      isCommunity: jsonSerialization['isCommunity'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['isCommunity']),
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -80,6 +85,8 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   String? audioPath;
 
+  bool? isCommunity;
+
   DateTime createdAt;
 
   @override
@@ -98,6 +105,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     int? radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     DateTime? createdAt,
   });
   @override
@@ -113,6 +121,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'radiusMeters': radiusMeters,
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
+      if (isCommunity != null) 'isCommunity': isCommunity,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -130,6 +139,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'radiusMeters': radiusMeters,
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
+      if (isCommunity != null) 'isCommunity': isCommunity,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -175,6 +185,7 @@ class _PlaceImpl extends Place {
     required int radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -186,6 +197,7 @@ class _PlaceImpl extends Place {
          radiusMeters: radiusMeters,
          photoPath: photoPath,
          audioPath: audioPath,
+         isCommunity: isCommunity,
          createdAt: createdAt,
        );
 
@@ -203,6 +215,7 @@ class _PlaceImpl extends Place {
     int? radiusMeters,
     Object? photoPath = _Undefined,
     Object? audioPath = _Undefined,
+    Object? isCommunity = _Undefined,
     DateTime? createdAt,
   }) {
     return Place(
@@ -215,6 +228,7 @@ class _PlaceImpl extends Place {
       radiusMeters: radiusMeters ?? this.radiusMeters,
       photoPath: photoPath is String? ? photoPath : this.photoPath,
       audioPath: audioPath is String? ? audioPath : this.audioPath,
+      isCommunity: isCommunity is bool? ? isCommunity : this.isCommunity,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -263,6 +277,11 @@ class PlaceUpdateTable extends _is.UpdateTable<PlaceTable> {
     value,
   );
 
+  _is.ColumnValue<bool, bool> isCommunity(bool? value) => _is.ColumnValue(
+    table.isCommunity,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -305,6 +324,10 @@ class PlaceTable extends _is.Table<int?> {
       'audioPath',
       this,
     );
+    isCommunity = _is.ColumnBool(
+      'isCommunity',
+      this,
+    );
     createdAt = _is.ColumnDateTime(
       'createdAt',
       this,
@@ -329,6 +352,8 @@ class PlaceTable extends _is.Table<int?> {
 
   late final _is.ColumnString audioPath;
 
+  late final _is.ColumnBool isCommunity;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -342,6 +367,7 @@ class PlaceTable extends _is.Table<int?> {
     radiusMeters,
     photoPath,
     audioPath,
+    isCommunity,
     createdAt,
   ];
 }

@@ -359,6 +359,49 @@ class Endpoints extends _is.EndpointDispatch {
               ) async => (endpoints['place'] as _iyw3o9dp.PlaceEndpoint)
                   .getPlaces(session),
         ),
+        'addStory': _is.MethodConnector(
+          name: 'addStory',
+          params: {
+            'title': _is.ParameterDescription(
+              name: 'title',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'story': _is.ParameterDescription(
+              name: 'story',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'source': _is.ParameterDescription(
+              name: 'source',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'latitude': _is.ParameterDescription(
+              name: 'latitude',
+              type: _is.getType<double>(),
+              nullable: false,
+            ),
+            'longitude': _is.ParameterDescription(
+              name: 'longitude',
+              type: _is.getType<double>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['place'] as _iyw3o9dp.PlaceEndpoint).addStory(
+                    session,
+                    params['title'],
+                    params['story'],
+                    params['source'],
+                    params['latitude'],
+                    params['longitude'],
+                  ),
+        ),
       },
     );
   }

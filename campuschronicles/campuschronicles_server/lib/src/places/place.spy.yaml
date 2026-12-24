@@ -9,4 +9,5 @@ fields:
   radiusMeters: int
   photoPath: String?
   audioPath: String?
+  isCommunity: bool?
   createdAt: DateTime

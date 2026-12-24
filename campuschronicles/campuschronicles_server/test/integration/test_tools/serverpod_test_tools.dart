@@ -672,4 +672,45 @@ class _PlaceEndpoint {
       }
     });
   }
+
+  _ida.Future<_ijwhqe0m.Place> addStory(
+    _ist.TestSessionBuilder sessionBuilder,
+    String title,
+    String story,
+    String source,
+    double latitude,
+    double longitude,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'place',
+            method: 'addStory',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'place',
+          methodName: 'addStory',
+          parameters: _ist.testObjectToJson({
+            'title': title,
+            'story': story,
+            'source': source,
+            'latitude': latitude,
+            'longitude': longitude,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ijwhqe0m.Place>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
 }

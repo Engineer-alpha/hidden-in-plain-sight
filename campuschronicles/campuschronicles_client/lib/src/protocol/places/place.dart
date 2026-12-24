@@ -24,6 +24,7 @@ abstract class Place
     required this.radiusMeters,
     this.photoPath,
     this.audioPath,
+    this.isCommunity,
     required this.createdAt,
   });
 
@@ -37,6 +38,7 @@ abstract class Place
     required int radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     required DateTime createdAt,
   }) = _PlaceImpl;
 
@@ -51,6 +53,9 @@ abstract class Place
       radiusMeters: jsonSerialization['radiusMeters'] as int,
       photoPath: jsonSerialization['photoPath'] as String?,
       audioPath: jsonSerialization['audioPath'] as String?,
+      isCommunity: jsonSerialization['isCommunity'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['isCommunity']),
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -78,6 +83,8 @@ abstract class Place
 
   String? audioPath;
 
+  bool? isCommunity;
+
   DateTime createdAt;
 
   /// Returns a shallow copy of this [Place]
@@ -93,6 +100,7 @@ abstract class Place
     int? radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     DateTime? createdAt,
   });
   @override
@@ -108,6 +116,7 @@ abstract class Place
       'radiusMeters': radiusMeters,
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
+      if (isCommunity != null) 'isCommunity': isCommunity,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -125,6 +134,7 @@ abstract class Place
       'radiusMeters': radiusMeters,
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
+      if (isCommunity != null) 'isCommunity': isCommunity,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -148,6 +158,7 @@ class _PlaceImpl extends Place {
     required int radiusMeters,
     String? photoPath,
     String? audioPath,
+    bool? isCommunity,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -159,6 +170,7 @@ class _PlaceImpl extends Place {
          radiusMeters: radiusMeters,
          photoPath: photoPath,
          audioPath: audioPath,
+         isCommunity: isCommunity,
          createdAt: createdAt,
        );
 
@@ -176,6 +188,7 @@ class _PlaceImpl extends Place {
     int? radiusMeters,
     Object? photoPath = _Undefined,
     Object? audioPath = _Undefined,
+    Object? isCommunity = _Undefined,
     DateTime? createdAt,
   }) {
     return Place(
@@ -188,6 +201,7 @@ class _PlaceImpl extends Place {
       radiusMeters: radiusMeters ?? this.radiusMeters,
       photoPath: photoPath is String? ? photoPath : this.photoPath,
       audioPath: audioPath is String? ? audioPath : this.audioPath,
+      isCommunity: isCommunity is bool? ? isCommunity : this.isCommunity,
       createdAt: createdAt ?? this.createdAt,
     );
   }

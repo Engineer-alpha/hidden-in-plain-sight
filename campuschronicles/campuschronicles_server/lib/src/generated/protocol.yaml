@@ -15,3 +15,4 @@ jwtRefresh:
   - refreshAccessToken:
 place:
   - getPlaces:
+  - addStory:

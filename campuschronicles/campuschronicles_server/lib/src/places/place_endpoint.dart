@@ -79,4 +79,45 @@ class PlaceEndpoint extends Endpoint {
 
     return places;
   }
+
+  Future<Place> addStory(
+    Session session,
+    String title,
+    String story,
+    String source,
+    double latitude,
+    double longitude,
+  ) async {
+    final cleanTitle = title.trim();
+    final cleanStory = story.trim();
+    final cleanSource = source.trim();
+
+    if (cleanTitle.isEmpty) {
+      throw ArgumentError('Title is required.');
+    }
+    if (cleanStory.isEmpty) {
+      throw ArgumentError('Story is required.');
+    }
+    if (cleanSource.isEmpty) {
+      throw ArgumentError('Source is required.');
+    }
+    if (latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180) {
+      throw ArgumentError('Location is outside a valid range.');
+    }
+
+    return Place.db.insertRow(
+      session,
+      Place(
+        title: cleanTitle,
+        story: cleanStory,
+        source: cleanSource,
+        latitude: latitude,
+        longitude: longitude,
+        radiusMeters: 40,
+        isCommunity: true,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
 }

@@ -156,6 +156,17 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (place.isCommunity == true)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: const Text(
+                    'Community story',
+                    style: TextStyle(
+                      color: Colors.deepPurple,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               if (youAreHere)
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -186,6 +197,24 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         ),
       ),
     ).whenComplete(() => _storySheetOpen = false);
+  }
+
+  Future<void> _openAddStoryForm() async {
+    final savedPlace = await showModalBottomSheet<Place>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => const FractionallySizedBox(
+        heightFactor: 0.92,
+        child: AddStorySheet(),
+      ),
+    );
+
+    if (savedPlace != null && mounted) {
+      setState(() {
+        _places = [..._places, savedPlace];
+      });
+      _checkPlaces(_userPosition ?? const LatLng(28.69, 77.209));
+    }
   }
 
   void _openDebugPanel() {
@@ -344,9 +373,173 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                 child: const Text('DEBUG'),
               ),
             ),
+            Positioned(
+              bottom: 24,
+              left: 12,
+              child: ElevatedButton.icon(
+                onPressed: _openAddStoryForm,
+                icon: const Icon(Icons.add),
+                label: const Text('Add a story'),
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+class AddStorySheet extends StatefulWidget {
+  const AddStorySheet({super.key});
+
+  @override
+  State<AddStorySheet> createState() => _AddStorySheetState();
+}
+
+class _AddStorySheetState extends State<AddStorySheet> {
+  final _titleController = TextEditingController();
+  final _storyController = TextEditingController();
+  final _sourceController = TextEditingController();
+  LatLng? _pickedLocation;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _storyController.dispose();
+    _sourceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_sourceController.text.trim().isEmpty) {
+      setState(() => _error = 'Source is required.');
+      return;
+    }
+    if (_pickedLocation == null) {
+      setState(() => _error = 'Tap the map to choose a location.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final place = await client.place.addStory(
+        _titleController.text,
+        _storyController.text,
+        _sourceController.text,
+        _pickedLocation!.latitude,
+        _pickedLocation!.longitude,
+      );
+      if (mounted) Navigator.of(context).pop(place);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save: $error';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Add a story'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                ),
+                TextField(
+                  controller: _storyController,
+                  decoration: const InputDecoration(labelText: 'Story'),
+                  minLines: 2,
+                  maxLines: 3,
+                ),
+                TextField(
+                  controller: _sourceController,
+                  decoration: const InputDecoration(
+                    labelText: 'Source (required)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Only share stories you have the right to share. '
+                  'Do not include private details about people.',
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+                if (_pickedLocation != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Picked location: '
+                      '${_pickedLocation!.latitude.toStringAsFixed(6)}, '
+                      '${_pickedLocation!.longitude.toStringAsFixed(6)}',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: const LatLng(28.69, 77.209),
+                initialZoom: 14,
+                onTap: (_, point) {
+                  setState(() => _pickedLocation = point);
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.campuschonicles',
+                ),
+                if (_pickedLocation != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _pickedLocation!,
+                        width: 44,
+                        height: 44,
+                        child: const Icon(
+                          Icons.location_pin,
+                          size: 44,
+                          color: Colors.orange,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

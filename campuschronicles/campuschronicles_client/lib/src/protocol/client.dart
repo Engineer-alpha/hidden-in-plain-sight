@@ -365,6 +365,24 @@ class EndpointPlace extends _isc.EndpointRef {
         'getPlaces',
         {},
       );
+
+  _ida.Future<_ima91er7.Place> addStory(
+    String title,
+    String story,
+    String source,
+    double latitude,
+    double longitude,
+  ) => caller.callServerEndpoint<_ima91er7.Place>(
+    'place',
+    'addStory',
+    {
+      'title': title,
+      'story': story,
+      'source': source,
+      'latitude': latitude,
+      'longitude': longitude,
+    },
+  );
 }
 
 class Modules {
