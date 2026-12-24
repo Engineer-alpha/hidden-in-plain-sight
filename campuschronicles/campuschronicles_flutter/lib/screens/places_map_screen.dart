@@ -23,6 +23,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
 
   late final Future<List<Place>> _placesFuture;
   List<Place> _places = [];
+  bool _placesLoaded = false;
   LatLng? _userPosition;
   StreamSubscription<Position>? _locationSubscription;
   Timer? _simulationTimer;
@@ -35,7 +36,10 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _placesFuture = client.place.getPlaces();
     _placesFuture.then((places) {
       if (!mounted) return;
-      setState(() => _places = places);
+      setState(() {
+        _places = places;
+        _placesLoaded = true;
+      });
       _startLocation();
     });
   }
@@ -254,8 +258,22 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     if (savedPlace != null && mounted) {
       setState(() {
         _places = [..._places, savedPlace];
+        _placesLoaded = true;
       });
       _checkPlaces(_userPosition ?? const LatLng(28.69, 77.209));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _openPin(savedPlace);
+      });
+      unawaited(
+        client.place.getPlaces().then((places) {
+          if (!mounted) return;
+          setState(() {
+            _places = places;
+            _placesLoaded = true;
+          });
+        }),
+      );
     }
   }
 
@@ -385,7 +403,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final places = snapshot.data!;
+        final places = _placesLoaded ? _places : snapshot.data!;
         return Stack(
           children: [
             FlutterMap(
