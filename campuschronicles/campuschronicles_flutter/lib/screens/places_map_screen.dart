@@ -414,8 +414,18 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                 minZoom: 3,
                 maxZoom: 18,
                 interactionOptions: InteractionOptions(
-                  flags: InteractiveFlag.all,
-                  scrollZoomOptions: ScrollZoomOptions.smooth(),
+                  flags:
+                      InteractiveFlag.drag |
+                      InteractiveFlag.flingAnimation |
+                      InteractiveFlag.pinchMove |
+                      InteractiveFlag.pinchZoom |
+                      InteractiveFlag.doubleTapZoom |
+                      InteractiveFlag.scrollWheelZoom,
+                  scrollZoomOptions: ScrollZoomOptions.smooth(
+                    wheelZoomRate: 1 / 240,
+                    trackpadZoomRate: 1 / 220,
+                    animationDuration: Duration(milliseconds: 180),
+                  ),
                 ),
               ),
               children: [
@@ -605,6 +615,8 @@ class _AddStorySheetState extends State<AddStorySheet> {
   final _titleController = TextEditingController();
   final _storyController = TextEditingController();
   final _sourceController = TextEditingController();
+  final MapController _pickerController = MapController();
+  final GlobalKey _pickerKey = GlobalKey();
   LatLng? _pickedLocation;
   String? _error;
   bool _saving = false;
@@ -614,7 +626,27 @@ class _AddStorySheetState extends State<AddStorySheet> {
     _titleController.dispose();
     _storyController.dispose();
     _sourceController.dispose();
+    _pickerController.dispose();
     super.dispose();
+  }
+
+  void _zoomPicker(double change) {
+    final camera = _pickerController.camera;
+    _pickerController.move(
+      camera.center,
+      (camera.zoom + change).clamp(3.0, 18.0),
+    );
+  }
+
+  void _movePickedPin(DragUpdateDetails details) {
+    final box = _pickerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final local = box.globalToLocal(details.globalPosition);
+    setState(
+      () => _pickedLocation = _pickerController.camera.screenOffsetToLatLng(
+        local,
+      ),
+    );
   }
 
   Future<void> _save() async {
@@ -711,34 +743,85 @@ class _AddStorySheetState extends State<AddStorySheet> {
             ),
           ),
           Expanded(
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: const LatLng(28.69, 77.209),
-                initialZoom: 14,
-                onTap: (_, point) {
-                  setState(() => _pickedLocation = point);
-                },
-              ),
+            child: Stack(
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.campuschonicles',
+                FlutterMap(
+                  key: _pickerKey,
+                  mapController: _pickerController,
+                  options: MapOptions(
+                    initialCenter: const LatLng(28.69, 77.209),
+                    initialZoom: 14,
+                    minZoom: 3,
+                    maxZoom: 18,
+                    interactionOptions: const InteractionOptions(
+                      flags:
+                          InteractiveFlag.drag |
+                          InteractiveFlag.flingAnimation |
+                          InteractiveFlag.pinchMove |
+                          InteractiveFlag.pinchZoom |
+                          InteractiveFlag.doubleTapZoom |
+                          InteractiveFlag.scrollWheelZoom,
+                      scrollZoomOptions: ScrollZoomOptions.smooth(
+                        wheelZoomRate: 1 / 240,
+                        trackpadZoomRate: 1 / 220,
+                        animationDuration: Duration(milliseconds: 180),
+                      ),
+                    ),
+                    onTap: (_, point) {
+                      setState(() => _pickedLocation = point);
+                    },
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.example.campuschonicles',
+                      panBuffer: 2,
+                      keepBuffer: 2,
+                      tileProvider: NetworkTileProvider(
+                        abortObsoleteRequests: true,
+                      ),
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        if (_pickedLocation != null)
+                          Marker(
+                            point: _pickedLocation!,
+                            width: 44,
+                            height: 44,
+                            child: GestureDetector(
+                              onPanUpdate: _movePickedPin,
+                              child: const Icon(
+                                Icons.location_pin,
+                                size: 44,
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-                if (_pickedLocation != null)
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: _pickedLocation!,
-                        width: 44,
-                        height: 44,
-                        child: const Icon(
-                          Icons.location_pin,
-                          size: 44,
-                          color: Colors.orange,
-                        ),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FloatingActionButton.small(
+                        heroTag: 'picker_zoom_in',
+                        onPressed: () => _zoomPicker(1),
+                        child: const Icon(Icons.add),
+                      ),
+                      const SizedBox(height: 8),
+                      FloatingActionButton.small(
+                        heroTag: 'picker_zoom_out',
+                        onPressed: () => _zoomPicker(-1),
+                        child: const Icon(Icons.remove),
                       ),
                     ],
                   ),
+                ),
               ],
             ),
           ),
