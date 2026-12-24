@@ -117,6 +117,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
 
   void _checkPlaces(LatLng position) {
     final currentlyInside = <String>{};
+    var insideChanged = false;
     for (final place in _places) {
       final key = place.title;
       final distance = Geolocator.distanceBetween(
@@ -130,6 +131,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         if (!_placesTriggered.contains(key)) {
           _placesTriggered.add(key);
           _placesInsideRadius.add(key);
+          insideChanged = true;
           _showPlace(place, youAreHere: true);
         }
       }
@@ -139,8 +141,10 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
       if (!currentlyInside.contains(key)) {
         _placesInsideRadius.remove(key);
         _placesTriggered.remove(key);
+        insideChanged = true;
       }
     }
+    if (insideChanged && mounted) setState(() {});
   }
 
   void _showPlace(Place place, {bool youAreHere = false}) {
@@ -149,52 +153,88 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      enableDrag: true,
+      isDismissible: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (place.isCommunity == true)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: const Text(
-                    'Community story',
-                    style: TextStyle(
-                      color: Colors.deepPurple,
-                      fontWeight: FontWeight.bold,
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(20),
                     ),
                   ),
                 ),
-              if (youAreHere)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+                if (place.isCommunity == true)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: const Text(
+                      'Community story',
+                      style: TextStyle(
+                        color: Colors.deepPurple,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
+                if (youAreHere)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.blue,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'You are here',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                Text(
+                  place.title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 14),
+                Text(place.story, style: Theme.of(context).textTheme.bodyLarge),
+                const SizedBox(height: 18),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.blue,
-                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'You are here',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                  child: Text(
+                    'Source: ${place.source}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
                     ),
                   ),
                 ),
-              Text(place.title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              Text(place.story),
-              const SizedBox(height: 16),
-              Text(
-                'Source: ${place.source}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -305,6 +345,32 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _mapController.move(position, _mapController.camera.zoom);
   }
 
+  void _openPin(Place place) {
+    final start = _mapController.camera.center;
+    final target = LatLng(place.latitude, place.longitude);
+    final started = DateTime.now();
+    const duration = Duration(milliseconds: 550);
+
+    Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final elapsed = DateTime.now().difference(started).inMilliseconds;
+      final progress = (elapsed / duration.inMilliseconds).clamp(0.0, 1.0);
+      final eased = 1 - math.pow(1 - progress, 3).toDouble();
+      _mapController.move(
+        LatLng(
+          start.latitude + (target.latitude - start.latitude) * eased,
+          start.longitude + (target.longitude - start.longitude) * eased,
+        ),
+        math.max(_mapController.camera.zoom, 15),
+      );
+      if (progress >= 1) timer.cancel();
+    });
+    _showPlace(place);
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Place>>(
@@ -352,11 +418,11 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                         width: 44,
                         height: 44,
                         child: GestureDetector(
-                          onTap: () => _showPlace(place),
-                          child: const Icon(
-                            Icons.location_pin,
-                            size: 44,
-                            color: Colors.red,
+                          onTap: () => _openPin(place),
+                          child: PulsingPin(
+                            strongPulse: _placesInsideRadius.contains(
+                              place.title,
+                            ),
                           ),
                         ),
                       ),
@@ -446,6 +512,64 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+class PulsingPin extends StatefulWidget {
+  const PulsingPin({super.key, required this.strongPulse});
+
+  final bool strongPulse;
+
+  @override
+  State<PulsingPin> createState() => _PulsingPinState();
+}
+
+class _PulsingPinState extends State<PulsingPin>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.strongPulse ? 850 : 1500),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant PulsingPin oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.strongPulse != widget.strongPulse) {
+      _controller.duration = Duration(
+        milliseconds: widget.strongPulse ? 850 : 1500,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final amount = widget.strongPulse ? 0.18 : 0.08;
+        final scale = 1 + amount * _controller.value;
+        return Transform.scale(
+          scale: scale,
+          child: const Icon(
+            Icons.location_pin,
+            size: 44,
+            color: Colors.red,
+          ),
         );
       },
     );
