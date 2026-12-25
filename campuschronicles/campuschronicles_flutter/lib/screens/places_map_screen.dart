@@ -11,6 +11,46 @@ import 'package:latlong2/latlong.dart';
 
 import '../client.dart';
 
+enum MapViewType { standard, satellite, terrain }
+
+class MapViewOption {
+  const MapViewOption({
+    required this.label,
+    required this.urlTemplate,
+    required this.maxZoom,
+    required this.attribution,
+  });
+
+  final String label;
+  final String urlTemplate;
+  final int maxZoom;
+  final String attribution;
+}
+
+const campusCenter = LatLng(28.69, 77.209);
+
+const mapViewOptions = {
+  MapViewType.standard: MapViewOption(
+    label: 'Standard',
+    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    maxZoom: 19,
+    attribution: '© OpenStreetMap contributors',
+  ),
+  MapViewType.satellite: MapViewOption(
+    label: 'Satellite',
+    urlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 17,
+    attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics',
+  ),
+  MapViewType.terrain: MapViewOption(
+    label: 'Terrain',
+    urlTemplate: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
+    maxZoom: 17,
+    attribution: '© OpenTopoMap contributors (CC-BY-SA)',
+  ),
+};
+
 class PlacesMapScreen extends StatefulWidget {
   const PlacesMapScreen({super.key});
 
@@ -36,6 +76,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   double _mapRotation = 0;
   bool _initialViewSet = false;
   Timer? _rotationTimer;
+  MapViewType _selectedMapView = MapViewType.standard;
 
   @override
   void initState() {
@@ -292,9 +333,14 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     final savedPlace = await showModalBottomSheet<Place>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => const FractionallySizedBox(
+      builder: (context) => FractionallySizedBox(
         heightFactor: 0.92,
-        child: AddStorySheet(),
+        child: AddStorySheet(
+          selectedMapView: _selectedMapView,
+          onMapViewChanged: (view) {
+            if (mounted) setState(() => _selectedMapView = view);
+          },
+        ),
       ),
     );
 
@@ -340,6 +386,37 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _simulateWalkingTo(place);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openLayersMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Map view',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final entry in mapViewOptions.entries)
+              RadioListTile<MapViewType>(
+                value: entry.key,
+                groupValue: _selectedMapView,
+                title: Text(entry.value.label),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedMapView = value);
+                  Navigator.of(context).pop();
                 },
               ),
           ],
@@ -554,13 +631,13 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                   initialCenter: LatLng(28.69, 77.209),
                   initialZoom: 14,
                   minZoom: 3,
-                  maxZoom: 18,
                   onMapEvent: (event) {
                     if (mounted &&
                         (_mapRotation - event.camera.rotation).abs() > 0.01) {
                       setState(() => _mapRotation = event.camera.rotation);
                     }
                   },
+                  maxZoom: mapViewOptions[_selectedMapView]!.maxZoom.toDouble(),
                   interactionOptions: InteractionOptions(
                     flags:
                         InteractiveFlag.drag |
@@ -575,14 +652,21 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate: mapViewOptions[_selectedMapView]!.urlTemplate,
                     userAgentPackageName: 'com.example.campuschonicles',
+                    maxZoom: mapViewOptions[_selectedMapView]!.maxZoom
+                        .toDouble(),
                     panBuffer: 2,
                     keepBuffer: 2,
                     tileProvider: NetworkTileProvider(
                       abortObsoleteRequests: true,
                     ),
+                    maxNativeZoom: mapViewOptions[_selectedMapView]!.maxZoom,
+                  ),
+                  SimpleAttributionLayer(
+                    alignment: Alignment.bottomCenter,
+                    builder: (context) =>
+                        Text(mapViewOptions[_selectedMapView]!.attribution),
                   ),
                   MarkerLayer(
                     markers: [
@@ -598,6 +682,8 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                               strongPulse: _placesInsideRadius.contains(
                                 place.title,
                               ),
+                              satellite:
+                                  _selectedMapView == MapViewType.satellite,
                             ),
                           ),
                         ),
@@ -651,6 +737,16 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
               child: ElevatedButton(
                 onPressed: _openDebugPanel,
                 child: const Text('DEBUG'),
+              ),
+            ),
+            Positioned(
+              top: 64,
+              right: 12,
+              child: FloatingActionButton.small(
+                heroTag: 'layers',
+                tooltip: 'Map layers',
+                onPressed: _openLayersMenu,
+                child: const Icon(Icons.layers),
               ),
             ),
             Positioned(
@@ -728,9 +824,14 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
 }
 
 class PulsingPin extends StatefulWidget {
-  const PulsingPin({super.key, required this.strongPulse});
+  const PulsingPin({
+    super.key,
+    required this.strongPulse,
+    this.satellite = false,
+  });
 
   final bool strongPulse;
+  final bool satellite;
 
   @override
   State<PulsingPin> createState() => _PulsingPinState();
@@ -774,10 +875,18 @@ class _PulsingPinState extends State<PulsingPin>
         final scale = 1 + amount * _controller.value;
         return Transform.scale(
           scale: scale,
-          child: const Icon(
+          child: Icon(
             Icons.location_pin,
             size: 44,
             color: Colors.red,
+            shadows: widget.satellite
+                ? const [
+                    Shadow(
+                      color: Colors.white,
+                      blurRadius: 6,
+                    ),
+                  ]
+                : null,
           ),
         );
       },
@@ -786,7 +895,14 @@ class _PulsingPinState extends State<PulsingPin>
 }
 
 class AddStorySheet extends StatefulWidget {
-  const AddStorySheet({super.key});
+  const AddStorySheet({
+    super.key,
+    required this.selectedMapView,
+    required this.onMapViewChanged,
+  });
+
+  final MapViewType selectedMapView;
+  final ValueChanged<MapViewType> onMapViewChanged;
 
   @override
   State<AddStorySheet> createState() => _AddStorySheetState();
@@ -802,6 +918,45 @@ class _AddStorySheetState extends State<AddStorySheet> {
   String? _error;
   bool _saving = false;
   double? _lastPickerPointerScale;
+  late MapViewType _selectedMapView;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMapView = widget.selectedMapView;
+  }
+
+  void _openPickerLayersMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Map view',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final entry in mapViewOptions.entries)
+              RadioListTile<MapViewType>(
+                value: entry.key,
+                groupValue: _selectedMapView,
+                title: Text(entry.value.label),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedMapView = value);
+                  widget.onMapViewChanged(value);
+                  Navigator.of(context).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -994,7 +1149,8 @@ class _AddStorySheetState extends State<AddStorySheet> {
                       initialCenter: const LatLng(28.69, 77.209),
                       initialZoom: 14,
                       minZoom: 3,
-                      maxZoom: 18,
+                      maxZoom: mapViewOptions[_selectedMapView]!.maxZoom
+                          .toDouble(),
                       interactionOptions: InteractionOptions(
                         flags:
                             InteractiveFlag.drag |
@@ -1013,12 +1169,22 @@ class _AddStorySheetState extends State<AddStorySheet> {
                     children: [
                       TileLayer(
                         urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            mapViewOptions[_selectedMapView]!.urlTemplate,
                         userAgentPackageName: 'com.example.campuschonicles',
+                        maxZoom: mapViewOptions[_selectedMapView]!.maxZoom
+                            .toDouble(),
+                        maxNativeZoom:
+                            mapViewOptions[_selectedMapView]!.maxZoom,
                         panBuffer: 2,
                         keepBuffer: 2,
                         tileProvider: NetworkTileProvider(
                           abortObsoleteRequests: true,
+                        ),
+                      ),
+                      SimpleAttributionLayer(
+                        alignment: Alignment.bottomCenter,
+                        builder: (context) => Text(
+                          mapViewOptions[_selectedMapView]!.attribution,
                         ),
                       ),
                       MarkerLayer(
@@ -1048,6 +1214,13 @@ class _AddStorySheetState extends State<AddStorySheet> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      FloatingActionButton.small(
+                        heroTag: 'picker_layers',
+                        tooltip: 'Map layers',
+                        onPressed: _openPickerLayersMenu,
+                        child: const Icon(Icons.layers),
+                      ),
+                      const SizedBox(height: 8),
                       FloatingActionButton.small(
                         heroTag: 'picker_zoom_in',
                         onPressed: () => _zoomPicker(1),
