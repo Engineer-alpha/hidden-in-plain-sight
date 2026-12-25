@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:campuschronicles_client/campuschronicles_client.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -29,6 +31,8 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   Timer? _simulationTimer;
   bool _storySheetOpen = false;
   String? _locationMessage;
+  double? _lastPointerScale;
+  final GlobalKey _mainMapKey = GlobalKey();
 
   @override
   void initState() {
@@ -363,6 +367,64 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _mapController.move(position, _mapController.camera.zoom);
   }
 
+  Offset? _mainMapLocalPosition(PointerEvent event) {
+    final box = _mainMapKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return null;
+    final local = box.globalToLocal(event.position);
+    if (!Rect.fromLTWH(0, 0, box.size.width, box.size.height).contains(local)) {
+      return null;
+    }
+    return local;
+  }
+
+  void _handleMapPointerSignal(PointerSignalEvent event) {
+    GestureBinding.instance.pointerSignalResolver.register(event, (
+      resolvedEvent,
+    ) {
+      if (resolvedEvent is PointerScrollEvent) {
+        final local = _mainMapLocalPosition(resolvedEvent);
+        if (local == null) return;
+
+        if (HardwareKeyboard.instance.isControlPressed) {
+          _zoomMapAround(resolvedEvent.scrollDelta.dy, local);
+          return;
+        }
+
+        final camera = _mapController.camera;
+        final center = camera.nonRotatedSize.center(Offset.zero);
+        final target = center - resolvedEvent.scrollDelta;
+        _mapController.move(
+          camera.screenOffsetToLatLng(target),
+          camera.zoom,
+        );
+      } else if (resolvedEvent is PointerScaleEvent) {
+        final local = _mainMapLocalPosition(resolvedEvent);
+        if (local == null) return;
+        final previous = _lastPointerScale;
+        _lastPointerScale = resolvedEvent.scale;
+        if (previous == null || previous == 0) return;
+        final ratio = resolvedEvent.scale / previous;
+        if (ratio > 0) _zoomMapAround(-math.log(ratio) * 500, local);
+      }
+    });
+  }
+
+  void _zoomMapAround(double delta, Offset localPosition) {
+    final camera = _mapController.camera;
+    final anchor = camera.screenOffsetToLatLng(localPosition);
+    final zoomChange = delta == 0 ? 0 : (-delta / 500).clamp(-1.0, 1.0);
+    final nextZoom = (camera.zoom + zoomChange).clamp(3.0, 18.0);
+    if (nextZoom == camera.zoom) return;
+
+    final anchorOffset = camera.crs.latLngToOffset(anchor, nextZoom);
+    final centerOffset =
+        anchorOffset -
+        localPosition +
+        camera.nonRotatedSize.center(Offset.zero);
+    final center = camera.crs.offsetToLatLng(centerOffset, nextZoom);
+    _mapController.move(center, nextZoom);
+  }
+
   void _openPin(Place place) {
     final start = _mapController.camera.center;
     final target = LatLng(place.latitude, place.longitude);
@@ -406,77 +468,79 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         final places = _placesLoaded ? _places : snapshot.data!;
         return Stack(
           children: [
-            FlutterMap(
-              mapController: _mapController,
-              options: const MapOptions(
-                initialCenter: LatLng(28.69, 77.209),
-                initialZoom: 14,
-                minZoom: 3,
-                maxZoom: 18,
-                interactionOptions: InteractionOptions(
-                  flags:
-                      InteractiveFlag.drag |
-                      InteractiveFlag.flingAnimation |
-                      InteractiveFlag.pinchMove |
-                      InteractiveFlag.pinchZoom |
-                      InteractiveFlag.doubleTapZoom |
-                      InteractiveFlag.scrollWheelZoom,
-                  scrollZoomOptions: ScrollZoomOptions.smooth(
-                    wheelZoomRate: 1 / 240,
-                    trackpadZoomRate: 1 / 220,
-                    animationDuration: Duration(milliseconds: 180),
+            Listener(
+              key: _mainMapKey,
+              onPointerSignal: _handleMapPointerSignal,
+              child: FlutterMap(
+                mapController: _mapController,
+                options: const MapOptions(
+                  initialCenter: LatLng(28.69, 77.209),
+                  initialZoom: 14,
+                  minZoom: 3,
+                  maxZoom: 18,
+                  interactionOptions: InteractionOptions(
+                    flags:
+                        InteractiveFlag.drag |
+                        InteractiveFlag.flingAnimation |
+                        InteractiveFlag.pinchMove |
+                        InteractiveFlag.pinchZoom |
+                        InteractiveFlag.doubleTapZoom,
                   ),
                 ),
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.campuschonicles',
-                  panBuffer: 2,
-                  keepBuffer: 2,
-                  tileProvider: NetworkTileProvider(
-                    abortObsoleteRequests: true,
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.example.campuschonicles',
+                    panBuffer: 2,
+                    keepBuffer: 2,
+                    tileProvider: NetworkTileProvider(
+                      abortObsoleteRequests: true,
+                    ),
                   ),
-                ),
-                MarkerLayer(
-                  markers: [
-                    ...places.map(
-                      (place) => Marker(
-                        point: LatLng(place.latitude, place.longitude),
-                        width: 44,
-                        height: 44,
-                        child: GestureDetector(
-                          onTap: () => _openPin(place),
-                          child: PulsingPin(
-                            strongPulse: _placesInsideRadius.contains(
-                              place.title,
+                  MarkerLayer(
+                    markers: [
+                      ...places.map(
+                        (place) => Marker(
+                          point: LatLng(place.latitude, place.longitude),
+                          width: 44,
+                          height: 44,
+                          child: GestureDetector(
+                            onTap: () => _openPin(place),
+                            child: PulsingPin(
+                              strongPulse: _placesInsideRadius.contains(
+                                place.title,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    if (_userPosition != null)
-                      Marker(
-                        point: _userPosition!,
-                        width: 24,
-                        height: 24,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.blue,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black26,
-                                blurRadius: 4,
+                      if (_userPosition != null)
+                        Marker(
+                          point: _userPosition!,
+                          width: 24,
+                          height: 24,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.blue,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 3,
                               ),
-                            ],
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black26,
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
             if (_locationMessage != null)
               Positioned(
@@ -620,6 +684,7 @@ class _AddStorySheetState extends State<AddStorySheet> {
   LatLng? _pickedLocation;
   String? _error;
   bool _saving = false;
+  double? _lastPickerPointerScale;
 
   @override
   void dispose() {
@@ -646,6 +711,64 @@ class _AddStorySheetState extends State<AddStorySheet> {
       () => _pickedLocation = _pickerController.camera.screenOffsetToLatLng(
         local,
       ),
+    );
+  }
+
+  Offset? _pickerLocalPosition(PointerEvent event) {
+    final box = _pickerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return null;
+    final local = box.globalToLocal(event.position);
+    if (!Rect.fromLTWH(0, 0, box.size.width, box.size.height).contains(local)) {
+      return null;
+    }
+    return local;
+  }
+
+  void _handlePickerPointerSignal(PointerSignalEvent event) {
+    GestureBinding.instance.pointerSignalResolver.register(event, (
+      resolvedEvent,
+    ) {
+      if (resolvedEvent is PointerScrollEvent) {
+        final local = _pickerLocalPosition(resolvedEvent);
+        if (local == null) return;
+        if (HardwareKeyboard.instance.isControlPressed) {
+          _zoomPickerAround(resolvedEvent.scrollDelta.dy, local);
+          return;
+        }
+        final camera = _pickerController.camera;
+        final center = camera.nonRotatedSize.center(Offset.zero);
+        _pickerController.move(
+          camera.screenOffsetToLatLng(center - resolvedEvent.scrollDelta),
+          camera.zoom,
+        );
+      } else if (resolvedEvent is PointerScaleEvent) {
+        final local = _pickerLocalPosition(resolvedEvent);
+        if (local == null) return;
+        final previous = _lastPickerPointerScale;
+        _lastPickerPointerScale = resolvedEvent.scale;
+        if (previous == null || previous == 0) return;
+        final ratio = resolvedEvent.scale / previous;
+        if (ratio > 0) {
+          _zoomPickerAround(-math.log(ratio) * 500, local);
+        }
+      }
+    });
+  }
+
+  void _zoomPickerAround(double delta, Offset localPosition) {
+    final camera = _pickerController.camera;
+    final anchor = camera.screenOffsetToLatLng(localPosition);
+    final zoomChange = delta == 0 ? 0 : (-delta / 500).clamp(-1.0, 1.0);
+    final nextZoom = (camera.zoom + zoomChange).clamp(3.0, 18.0);
+    if (nextZoom == camera.zoom) return;
+    final anchorOffset = camera.crs.latLngToOffset(anchor, nextZoom);
+    final centerOffset =
+        anchorOffset -
+        localPosition +
+        camera.nonRotatedSize.center(Offset.zero);
+    _pickerController.move(
+      camera.crs.offsetToLatLng(centerOffset, nextZoom),
+      nextZoom,
     );
   }
 
@@ -745,62 +868,59 @@ class _AddStorySheetState extends State<AddStorySheet> {
           Expanded(
             child: Stack(
               children: [
-                FlutterMap(
+                Listener(
                   key: _pickerKey,
-                  mapController: _pickerController,
-                  options: MapOptions(
-                    initialCenter: const LatLng(28.69, 77.209),
-                    initialZoom: 14,
-                    minZoom: 3,
-                    maxZoom: 18,
-                    interactionOptions: const InteractionOptions(
-                      flags:
-                          InteractiveFlag.drag |
-                          InteractiveFlag.flingAnimation |
-                          InteractiveFlag.pinchMove |
-                          InteractiveFlag.pinchZoom |
-                          InteractiveFlag.doubleTapZoom |
-                          InteractiveFlag.scrollWheelZoom,
-                      scrollZoomOptions: ScrollZoomOptions.smooth(
-                        wheelZoomRate: 1 / 240,
-                        trackpadZoomRate: 1 / 220,
-                        animationDuration: Duration(milliseconds: 180),
+                  onPointerSignal: _handlePickerPointerSignal,
+                  child: FlutterMap(
+                    mapController: _pickerController,
+                    options: MapOptions(
+                      initialCenter: const LatLng(28.69, 77.209),
+                      initialZoom: 14,
+                      minZoom: 3,
+                      maxZoom: 18,
+                      interactionOptions: const InteractionOptions(
+                        flags:
+                            InteractiveFlag.drag |
+                            InteractiveFlag.flingAnimation |
+                            InteractiveFlag.pinchMove |
+                            InteractiveFlag.pinchZoom |
+                            InteractiveFlag.doubleTapZoom,
                       ),
+                      onTap: (_, point) {
+                        setState(() => _pickedLocation = point);
+                      },
                     ),
-                    onTap: (_, point) {
-                      setState(() => _pickedLocation = point);
-                    },
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.example.campuschonicles',
-                      panBuffer: 2,
-                      keepBuffer: 2,
-                      tileProvider: NetworkTileProvider(
-                        abortObsoleteRequests: true,
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.example.campuschonicles',
+                        panBuffer: 2,
+                        keepBuffer: 2,
+                        tileProvider: NetworkTileProvider(
+                          abortObsoleteRequests: true,
+                        ),
                       ),
-                    ),
-                    MarkerLayer(
-                      markers: [
-                        if (_pickedLocation != null)
-                          Marker(
-                            point: _pickedLocation!,
-                            width: 44,
-                            height: 44,
-                            child: GestureDetector(
-                              onPanUpdate: _movePickedPin,
-                              child: const Icon(
-                                Icons.location_pin,
-                                size: 44,
-                                color: Colors.orange,
+                      MarkerLayer(
+                        markers: [
+                          if (_pickedLocation != null)
+                            Marker(
+                              point: _pickedLocation!,
+                              width: 44,
+                              height: 44,
+                              child: GestureDetector(
+                                onPanUpdate: _movePickedPin,
+                                child: const Icon(
+                                  Icons.location_pin,
+                                  size: 44,
+                                  color: Colors.orange,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 Positioned(
                   right: 12,
