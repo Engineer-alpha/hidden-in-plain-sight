@@ -372,6 +372,7 @@ class EndpointPlace extends _isc.EndpointRef {
     String source,
     double latitude,
     double longitude,
+    String deviceId,
   ) => caller.callServerEndpoint<_ima91er7.Place>(
     'place',
     'addStory',
@@ -381,6 +382,38 @@ class EndpointPlace extends _isc.EndpointRef {
       'source': source,
       'latitude': latitude,
       'longitude': longitude,
+      'deviceId': deviceId,
+    },
+  );
+
+  _ida.Future<List<_ima91er7.Place>> getPendingPlaces(String passcode) =>
+      caller.callServerEndpoint<List<_ima91er7.Place>>(
+        'place',
+        'getPendingPlaces',
+        {'passcode': passcode},
+      );
+
+  _ida.Future<_ima91er7.Place> approvePlace(
+    String passcode,
+    int placeId,
+  ) => caller.callServerEndpoint<_ima91er7.Place>(
+    'place',
+    'approvePlace',
+    {
+      'passcode': passcode,
+      'placeId': placeId,
+    },
+  );
+
+  _ida.Future<_ima91er7.Place> rejectPlace(
+    String passcode,
+    int placeId,
+  ) => caller.callServerEndpoint<_ima91er7.Place>(
+    'place',
+    'rejectPlace',
+    {
+      'passcode': passcode,
+      'placeId': placeId,
     },
   );
 }

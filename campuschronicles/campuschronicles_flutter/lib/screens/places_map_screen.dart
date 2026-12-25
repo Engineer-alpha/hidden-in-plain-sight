@@ -8,8 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../client.dart';
+import 'admin_screen.dart';
 
 enum MapViewType { standard, satellite, terrain }
 
@@ -78,19 +80,33 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   Timer? _rotationTimer;
   MapViewType _selectedMapView = MapViewType.standard;
   bool _followSimulation = false;
+  final List<Place> _pendingPlaces = [];
+  String _deviceId = '';
 
   @override
   void initState() {
     super.initState();
+    _loadDeviceId();
     _placesFuture = client.place.getPlaces();
     _placesFuture.then((places) {
       if (!mounted) return;
       setState(() {
-        _places = places;
+        _places = [...places, ..._pendingPlaces];
         _placesLoaded = true;
       });
       _startLocation();
     });
+  }
+
+  Future<void> _loadDeviceId() async {
+    final preferences = await SharedPreferences.getInstance();
+    var value = preferences.getString('campuschronicles_device_id');
+    if (value == null || value.isEmpty) {
+      value =
+          '${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 32)}';
+      await preferences.setString('campuschronicles_device_id', value);
+    }
+    if (mounted) setState(() => _deviceId = value!);
   }
 
   @override
@@ -281,6 +297,17 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                       ),
                     ),
                   ),
+                if (place.status == 'pending')
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: const Text(
+                      'Pending review',
+                      style: TextStyle(
+                        color: Colors.orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 if (youAreHere)
                   Container(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -338,6 +365,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         heightFactor: 0.92,
         child: AddStorySheet(
           selectedMapView: _selectedMapView,
+          deviceId: _deviceId,
           onMapViewChanged: (view) {
             if (mounted) setState(() => _selectedMapView = view);
           },
@@ -346,8 +374,14 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     );
 
     if (savedPlace != null && mounted) {
+      if (savedPlace.status == 'pending') {
+        _pendingPlaces.add(savedPlace);
+      }
       setState(() {
-        _places = [..._places, savedPlace];
+        _places = [
+          ..._places.where((place) => place.status != 'pending'),
+          ..._pendingPlaces,
+        ];
         _placesLoaded = true;
       });
       _checkPlaces(_userPosition ?? const LatLng(28.69, 77.209));
@@ -359,7 +393,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         client.place.getPlaces().then((places) {
           if (!mounted) return;
           setState(() {
-            _places = places;
+            _places = [...places, ..._pendingPlaces];
             _placesLoaded = true;
           });
         }),
@@ -389,6 +423,19 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                   _simulateWalkingTo(place);
                 },
               ),
+            const Divider(),
+            ListTile(
+              title: const Text('Admin'),
+              dense: true,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (context) => const AdminScreen(),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -1001,10 +1048,12 @@ class AddStorySheet extends StatefulWidget {
     super.key,
     required this.selectedMapView,
     required this.onMapViewChanged,
+    required this.deviceId,
   });
 
   final MapViewType selectedMapView;
   final ValueChanged<MapViewType> onMapViewChanged;
+  final String deviceId;
 
   @override
   State<AddStorySheet> createState() => _AddStorySheetState();
@@ -1167,6 +1216,7 @@ class _AddStorySheetState extends State<AddStorySheet> {
         _sourceController.text,
         _pickedLocation!.latitude,
         _pickedLocation!.longitude,
+        widget.deviceId,
       );
       if (mounted) Navigator.of(context).pop(place);
     } catch (error) {
@@ -1218,6 +1268,10 @@ class _AddStorySheetState extends State<AddStorySheet> {
                 const Text(
                   'Only share stories you have the right to share. '
                   'Do not include private details about people.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Your story will be reviewed before it is public.',
                 ),
                 if (_error != null)
                   Padding(

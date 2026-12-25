@@ -36,6 +36,7 @@ dependencies:
   serverpod_auth_idp_flutter: 4.2.0
   flutter_map: ^8.2.2
   latlong2: ^0.9.1
+  shared_preferences: ^2.5.3
   geolocator: ^14.0.1
 
 dev_dependencies:

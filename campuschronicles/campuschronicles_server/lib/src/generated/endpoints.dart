@@ -387,6 +387,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<double>(),
               nullable: false,
             ),
+            'deviceId': _is.ParameterDescription(
+              name: 'deviceId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
           },
           call:
               (
@@ -400,6 +405,76 @@ class Endpoints extends _is.EndpointDispatch {
                     params['source'],
                     params['latitude'],
                     params['longitude'],
+                    params['deviceId'],
+                  ),
+        ),
+        'getPendingPlaces': _is.MethodConnector(
+          name: 'getPendingPlaces',
+          params: {
+            'passcode': _is.ParameterDescription(
+              name: 'passcode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['place'] as _iyw3o9dp.PlaceEndpoint)
+                  .getPendingPlaces(
+                    session,
+                    params['passcode'],
+                  ),
+        ),
+        'approvePlace': _is.MethodConnector(
+          name: 'approvePlace',
+          params: {
+            'passcode': _is.ParameterDescription(
+              name: 'passcode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'placeId': _is.ParameterDescription(
+              name: 'placeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['place'] as _iyw3o9dp.PlaceEndpoint).approvePlace(
+                    session,
+                    params['passcode'],
+                    params['placeId'],
+                  ),
+        ),
+        'rejectPlace': _is.MethodConnector(
+          name: 'rejectPlace',
+          params: {
+            'passcode': _is.ParameterDescription(
+              name: 'passcode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'placeId': _is.ParameterDescription(
+              name: 'placeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['place'] as _iyw3o9dp.PlaceEndpoint).rejectPlace(
+                    session,
+                    params['passcode'],
+                    params['placeId'],
                   ),
         ),
       },

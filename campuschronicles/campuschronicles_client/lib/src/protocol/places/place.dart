@@ -25,6 +25,7 @@ abstract class Place
     this.photoPath,
     this.audioPath,
     this.isCommunity,
+    required this.status,
     required this.createdAt,
   });
 
@@ -39,6 +40,7 @@ abstract class Place
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    required String status,
     required DateTime createdAt,
   }) = _PlaceImpl;
 
@@ -56,6 +58,7 @@ abstract class Place
       isCommunity: jsonSerialization['isCommunity'] == null
           ? null
           : _isc.BoolJsonExtension.fromJson(jsonSerialization['isCommunity']),
+      status: jsonSerialization['status'] as String,
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -85,6 +88,8 @@ abstract class Place
 
   bool? isCommunity;
 
+  String status;
+
   DateTime createdAt;
 
   /// Returns a shallow copy of this [Place]
@@ -101,6 +106,7 @@ abstract class Place
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    String? status,
     DateTime? createdAt,
   });
   @override
@@ -117,6 +123,7 @@ abstract class Place
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
       if (isCommunity != null) 'isCommunity': isCommunity,
+      'status': status,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -135,6 +142,7 @@ abstract class Place
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
       if (isCommunity != null) 'isCommunity': isCommunity,
+      'status': status,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -159,6 +167,7 @@ class _PlaceImpl extends Place {
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    required String status,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -171,6 +180,7 @@ class _PlaceImpl extends Place {
          photoPath: photoPath,
          audioPath: audioPath,
          isCommunity: isCommunity,
+         status: status,
          createdAt: createdAt,
        );
 
@@ -189,6 +199,7 @@ class _PlaceImpl extends Place {
     Object? photoPath = _Undefined,
     Object? audioPath = _Undefined,
     Object? isCommunity = _Undefined,
+    String? status,
     DateTime? createdAt,
   }) {
     return Place(
@@ -202,6 +213,7 @@ class _PlaceImpl extends Place {
       photoPath: photoPath is String? ? photoPath : this.photoPath,
       audioPath: audioPath is String? ? audioPath : this.audioPath,
       isCommunity: isCommunity is bool? ? isCommunity : this.isCommunity,
+      status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
     );
   }

@@ -25,6 +25,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.photoPath,
     this.audioPath,
     this.isCommunity,
+    required this.status,
     required this.createdAt,
   });
 
@@ -39,6 +40,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    required String status,
     required DateTime createdAt,
   }) = _PlaceImpl;
 
@@ -56,6 +58,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       isCommunity: jsonSerialization['isCommunity'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['isCommunity']),
+      status: jsonSerialization['status'] as String,
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -87,6 +90,8 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   bool? isCommunity;
 
+  String status;
+
   DateTime createdAt;
 
   @override
@@ -106,6 +111,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    String? status,
     DateTime? createdAt,
   });
   @override
@@ -122,6 +128,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
       if (isCommunity != null) 'isCommunity': isCommunity,
+      'status': status,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -140,6 +147,7 @@ abstract class Place implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (photoPath != null) 'photoPath': photoPath,
       if (audioPath != null) 'audioPath': audioPath,
       if (isCommunity != null) 'isCommunity': isCommunity,
+      'status': status,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -186,6 +194,7 @@ class _PlaceImpl extends Place {
     String? photoPath,
     String? audioPath,
     bool? isCommunity,
+    required String status,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -198,6 +207,7 @@ class _PlaceImpl extends Place {
          photoPath: photoPath,
          audioPath: audioPath,
          isCommunity: isCommunity,
+         status: status,
          createdAt: createdAt,
        );
 
@@ -216,6 +226,7 @@ class _PlaceImpl extends Place {
     Object? photoPath = _Undefined,
     Object? audioPath = _Undefined,
     Object? isCommunity = _Undefined,
+    String? status,
     DateTime? createdAt,
   }) {
     return Place(
@@ -229,6 +240,7 @@ class _PlaceImpl extends Place {
       photoPath: photoPath is String? ? photoPath : this.photoPath,
       audioPath: audioPath is String? ? audioPath : this.audioPath,
       isCommunity: isCommunity is bool? ? isCommunity : this.isCommunity,
+      status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -282,6 +294,11 @@ class PlaceUpdateTable extends _is.UpdateTable<PlaceTable> {
     value,
   );
 
+  _is.ColumnValue<String, String> status(String value) => _is.ColumnValue(
+    table.status,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -328,6 +345,10 @@ class PlaceTable extends _is.Table<int?> {
       'isCommunity',
       this,
     );
+    status = _is.ColumnString(
+      'status',
+      this,
+    );
     createdAt = _is.ColumnDateTime(
       'createdAt',
       this,
@@ -354,6 +375,8 @@ class PlaceTable extends _is.Table<int?> {
 
   late final _is.ColumnBool isCommunity;
 
+  late final _is.ColumnString status;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -368,6 +391,7 @@ class PlaceTable extends _is.Table<int?> {
     photoPath,
     audioPath,
     isCommunity,
+    status,
     createdAt,
   ];
 }

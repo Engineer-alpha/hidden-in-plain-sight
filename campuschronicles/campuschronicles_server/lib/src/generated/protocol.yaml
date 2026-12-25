@@ -16,3 +16,6 @@ jwtRefresh:
 place:
   - getPlaces:
   - addStory:
+  - getPendingPlaces:
+  - approvePlace:
+  - rejectPlace:

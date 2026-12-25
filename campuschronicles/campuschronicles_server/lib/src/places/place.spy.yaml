@@ -10,4 +10,5 @@ fields:
   photoPath: String?
   audioPath: String?
   isCommunity: bool?
+  status: String
   createdAt: DateTime
