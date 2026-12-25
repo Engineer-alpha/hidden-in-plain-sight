@@ -33,6 +33,9 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   String? _locationMessage;
   double? _lastPointerScale;
   final GlobalKey _mainMapKey = GlobalKey();
+  double _mapRotation = 0;
+  bool _initialViewSet = false;
+  Timer? _rotationTimer;
 
   @override
   void initState() {
@@ -52,13 +55,45 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   void dispose() {
     _locationSubscription?.cancel();
     _simulationTimer?.cancel();
+    _rotationTimer?.cancel();
     super.dispose();
+  }
+
+  void _centreOnCampus() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initialViewSet) return;
+      _initialViewSet = true;
+      _mapController.move(const LatLng(28.69, 77.209), 14);
+      _mapController.rotate(0);
+      setState(() => _mapRotation = 0);
+    });
+  }
+
+  void _centreOnInitialPosition(Position position) {
+    if (_initialViewSet) return;
+    final user = LatLng(position.latitude, position.longitude);
+    final distance = Geolocator.distanceBetween(
+      user.latitude,
+      user.longitude,
+      28.69,
+      77.209,
+    );
+    _initialViewSet = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final center = distance <= 5000 ? user : const LatLng(28.69, 77.209);
+      _mapController.move(center, 14);
+      _mapController.rotate(0);
+      setState(() => _mapRotation = 0);
+    });
   }
 
   Future<void> _startLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
+        _centreOnCampus();
         if (mounted) {
           setState(() {
             _locationMessage =
@@ -73,6 +108,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied) {
+        _centreOnCampus();
         if (mounted) {
           setState(() {
             _locationMessage =
@@ -82,6 +118,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         return;
       }
       if (permission == LocationPermission.deniedForever) {
+        _centreOnCampus();
         if (mounted) {
           setState(() {
             _locationMessage =
@@ -105,6 +142,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         ),
       ).listen(_updateUserPosition);
     } catch (_) {
+      _centreOnCampus();
       if (mounted) {
         setState(() {
           _locationMessage =
@@ -116,6 +154,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
 
   void _updateUserPosition(Position position) {
     if (!mounted) return;
+    _centreOnInitialPosition(position);
     setState(() {
       _userPosition = LatLng(position.latitude, position.longitude);
       _locationMessage = null;
@@ -451,6 +490,44 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _showPlace(place);
   }
 
+  double _shortestRotation(double from, double to) {
+    var difference = (to - from) % 360;
+    if (difference > 180) difference -= 360;
+    if (difference < -180) difference += 360;
+    return from + difference;
+  }
+
+  void _animateMapRotation(double target) {
+    _rotationTimer?.cancel();
+    final start = _mapController.camera.rotation;
+    final end = _shortestRotation(start, target);
+    final started = DateTime.now();
+    const duration = Duration(milliseconds: 350);
+    _rotationTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final progress =
+          (DateTime.now().difference(started).inMilliseconds /
+                  duration.inMilliseconds)
+              .clamp(0.0, 1.0);
+      final eased = 1 - math.pow(1 - progress, 3).toDouble();
+      final rotation = start + (end - start) * eased;
+      _mapController.rotate(rotation);
+      setState(() => _mapRotation = rotation);
+      if (progress >= 1) {
+        timer.cancel();
+        _mapController.rotate(target);
+        setState(() => _mapRotation = target);
+      }
+    });
+  }
+
+  void _rotateMap(double change) {
+    _animateMapRotation((_mapController.camera.rotation + change) % 360);
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Place>>(
@@ -473,11 +550,17 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
               onPointerSignal: _handleMapPointerSignal,
               child: FlutterMap(
                 mapController: _mapController,
-                options: const MapOptions(
+                options: MapOptions(
                   initialCenter: LatLng(28.69, 77.209),
                   initialZoom: 14,
                   minZoom: 3,
                   maxZoom: 18,
+                  onMapEvent: (event) {
+                    if (mounted &&
+                        (_mapRotation - event.camera.rotation).abs() > 0.01) {
+                      setState(() => _mapRotation = event.camera.rotation);
+                    }
+                  },
                   interactionOptions: InteractionOptions(
                     flags:
                         InteractiveFlag.drag |
@@ -485,6 +568,9 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                         InteractiveFlag.pinchMove |
                         InteractiveFlag.pinchZoom |
                         InteractiveFlag.doubleTapZoom,
+                    cursorKeyboardRotationOptions:
+                        CursorKeyboardRotationOptions.disabled(),
+                    keyboardOptions: const KeyboardOptions.disabled(),
                   ),
                 ),
                 children: [
@@ -505,6 +591,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                           point: LatLng(place.latitude, place.longitude),
                           width: 44,
                           height: 44,
+                          rotate: true,
                           child: GestureDetector(
                             onTap: () => _openPin(place),
                             child: PulsingPin(
@@ -520,6 +607,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                           point: _userPosition!,
                           width: 24,
                           height: 24,
+                          rotate: true,
                           child: Container(
                             decoration: BoxDecoration(
                               color: Colors.blue,
@@ -580,6 +668,35 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Transform.rotate(
+                      angle: -_mapRotation * math.pi / 180,
+                      child: IconButton(
+                        tooltip: 'North up',
+                        onPressed: () => _animateMapRotation(0),
+                        icon: const Icon(Icons.navigation),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FloatingActionButton.small(
+                    heroTag: 'rotate-left',
+                    tooltip: 'Rotate left',
+                    onPressed: () => _rotateMap(-30),
+                    child: const Icon(Icons.rotate_left),
+                  ),
+                  const SizedBox(height: 8),
+                  FloatingActionButton.small(
+                    heroTag: 'rotate-right',
+                    tooltip: 'Rotate right',
+                    onPressed: () => _rotateMap(30),
+                    child: const Icon(Icons.rotate_right),
+                  ),
+                  const SizedBox(height: 8),
                   FloatingActionButton.small(
                     heroTag: 'location',
                     tooltip: 'My location',
@@ -878,13 +995,16 @@ class _AddStorySheetState extends State<AddStorySheet> {
                       initialZoom: 14,
                       minZoom: 3,
                       maxZoom: 18,
-                      interactionOptions: const InteractionOptions(
+                      interactionOptions: InteractionOptions(
                         flags:
                             InteractiveFlag.drag |
                             InteractiveFlag.flingAnimation |
                             InteractiveFlag.pinchMove |
                             InteractiveFlag.pinchZoom |
                             InteractiveFlag.doubleTapZoom,
+                        cursorKeyboardRotationOptions:
+                            CursorKeyboardRotationOptions.disabled(),
+                        keyboardOptions: const KeyboardOptions.disabled(),
                       ),
                       onTap: (_, point) {
                         setState(() => _pickedLocation = point);
