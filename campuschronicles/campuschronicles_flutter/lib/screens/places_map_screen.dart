@@ -77,6 +77,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   bool _initialViewSet = false;
   Timer? _rotationTimer;
   MapViewType _selectedMapView = MapViewType.standard;
+  bool _followSimulation = false;
 
   @override
   void initState() {
@@ -428,6 +429,7 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   void _simulateWalkingTo(Place place) {
     _simulationTimer?.cancel();
     _locationSubscription?.cancel();
+    _followSimulation = true;
 
     final start = _userPosition ?? const LatLng(28.69, 77.209);
     final longitudeOffset = 0.00035 / math.cos(place.latitude * math.pi / 180);
@@ -454,11 +456,29 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
           start.longitude + (target.longitude - start.longitude) * eased,
         );
       });
+      if (_followSimulation) {
+        final camera = _mapController.camera;
+        final followZoom = math.max(camera.zoom, 17.0);
+        _mapController.move(
+          _userPosition!,
+          followZoom
+              .clamp(
+                3.0,
+                mapViewOptions[_selectedMapView]!.maxZoom.toDouble(),
+              )
+              .toDouble(),
+        );
+      }
       _checkPlaces(_userPosition!);
 
       if (step >= steps) {
         timer.cancel();
         _simulationTimer = null;
+        _followSimulation = false;
+        _mapController.move(
+          _userPosition!,
+          math.max(_mapController.camera.zoom, 17),
+        );
         _startLocation();
       }
     });
@@ -475,12 +495,36 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     if (position == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Your location is not available yet.'),
+          content: Text('Your location is unavailable right now.'),
         ),
       );
       return;
     }
-    _mapController.move(position, _mapController.camera.zoom);
+    final camera = _mapController.camera;
+    final start = camera.center;
+    final startZoom = camera.zoom;
+    final targetZoom = math.max(startZoom, 17.0);
+    final started = DateTime.now();
+    const duration = Duration(milliseconds: 650);
+    Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final progress =
+          (DateTime.now().difference(started).inMilliseconds /
+                  duration.inMilliseconds)
+              .clamp(0.0, 1.0);
+      final eased = 1 - math.pow(1 - progress, 3).toDouble();
+      _mapController.move(
+        LatLng(
+          start.latitude + (position.latitude - start.latitude) * eased,
+          start.longitude + (position.longitude - start.longitude) * eased,
+        ),
+        startZoom + (targetZoom - startZoom) * eased,
+      );
+      if (progress >= 1) timer.cancel();
+    });
   }
 
   Offset? _mainMapLocalPosition(PointerEvent event) {
@@ -636,6 +680,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                         (_mapRotation - event.camera.rotation).abs() > 0.01) {
                       setState(() => _mapRotation = event.camera.rotation);
                     }
+                    if (_followSimulation &&
+                        (event.source == MapEventSource.onDrag ||
+                            event.source == MapEventSource.dragStart ||
+                            event.source == MapEventSource.onMultiFinger)) {
+                      _followSimulation = false;
+                    }
                   },
                   maxZoom: mapViewOptions[_selectedMapView]!.maxZoom.toDouble(),
                   interactionOptions: InteractionOptions(
@@ -663,10 +713,8 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
                     ),
                     maxNativeZoom: mapViewOptions[_selectedMapView]!.maxZoom,
                   ),
-                  SimpleAttributionLayer(
-                    alignment: Alignment.bottomCenter,
-                    builder: (context) =>
-                        Text(mapViewOptions[_selectedMapView]!.attribution),
+                  AttributionInfoButton(
+                    text: mapViewOptions[_selectedMapView]!.attribution,
                   ),
                   MarkerLayer(
                     markers: [
@@ -890,6 +938,60 @@ class _PulsingPinState extends State<PulsingPin>
           ),
         );
       },
+    );
+  }
+}
+
+class AttributionInfoButton extends StatefulWidget {
+  const AttributionInfoButton({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<AttributionInfoButton> createState() => _AttributionInfoButtonState();
+}
+
+class _AttributionInfoButtonState extends State<AttributionInfoButton> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 8,
+      bottom: 8,
+      child: Material(
+        color: Colors.white,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(_expanded ? 8 : 18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_expanded ? 8 : 18),
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: _expanded ? 10 : 8,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'i',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                if (_expanded) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      widget.text,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1181,11 +1283,8 @@ class _AddStorySheetState extends State<AddStorySheet> {
                           abortObsoleteRequests: true,
                         ),
                       ),
-                      SimpleAttributionLayer(
-                        alignment: Alignment.bottomCenter,
-                        builder: (context) => Text(
-                          mapViewOptions[_selectedMapView]!.attribution,
-                        ),
+                      AttributionInfoButton(
+                        text: mapViewOptions[_selectedMapView]!.attribution,
                       ),
                       MarkerLayer(
                         markers: [
